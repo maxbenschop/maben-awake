@@ -417,7 +417,7 @@ struct LidPane: View {
             }
 
             MBSection(title: "While the lid is closed",
-                      footer: "With an external display connected, nothing is frozen or dimmed. If the Mac gets seriously hot, it sleeps to cool down.") {
+                      footer: "With an external display connected, nothing is frozen, dimmed or muted. If the Mac gets seriously hot, it sleeps to cool down.") {
                 MBRow(icon: "maben.freeze", title: "Freeze apps no agent needs",
                       detail: "Frozen apps use no CPU.") {
                     MBToggle(isOn: $model.pauseOthers)
@@ -425,6 +425,11 @@ struct LidPane: View {
                 MBRow(icon: "sun.min.fill", title: "Turn the screen down to 0",
                       detail: Brightness.isAvailable ? "Restored when the lid opens." : "Not available on this Mac.") {
                     MBToggle(isOn: $model.dimWhenClosed).disabled(!Brightness.isAvailable)
+                }
+                MBRow(icon: "speaker.slash.fill", title: "Mute the speakers",
+                      detail: "Unmuted when the lid opens.",
+                      info: "Only the Mac's own speakers. Headphones, AirPods and other outputs keep playing.") {
+                    MBToggle(isOn: $model.muteWhenClosed)
                 }
                 MBRow(icon: "lock.open.fill", title: "Keep the screen unlocked",
                       detail: "So an agent can still click in apps.",
