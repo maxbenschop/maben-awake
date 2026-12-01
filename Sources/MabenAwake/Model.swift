@@ -78,6 +78,10 @@ final class Model: ObservableObject {
     @Published var dimWhenClosed: Bool {
         didSet { defaults.set(dimWhenClosed, forKey: "dimWhenClosed"); apply() }
     }
+    /// Mute the built-in speakers while the lid is closed, unmute when it opens.
+    @Published var muteWhenClosed: Bool {
+        didSet { defaults.set(muteWhenClosed, forKey: "muteWhenClosed"); apply() }
+    }
     /// Keep the display from idle-sleeping while the lid is closed, so macOS
     /// never shows the lock screen and an AI can still click in apps.
     @Published var keepUnlockedWhenClosed: Bool {
@@ -207,6 +211,7 @@ final class Model: ObservableObject {
         pauseOthers = defaults.object(forKey: "pauseOthers") as? Bool ?? true
         lidClosedMode = defaults.object(forKey: "lidClosedMode") as? Bool ?? true
         dimWhenClosed = defaults.object(forKey: "dimWhenClosed") as? Bool ?? true
+        muteWhenClosed = defaults.object(forKey: "muteWhenClosed") as? Bool ?? true
         keepUnlockedWhenClosed = defaults.object(forKey: "keepUnlockedWhenClosed") as? Bool ?? true
         lockWhenLidOpens = defaults.object(forKey: "lockWhenLidOpens") as? Bool ?? true
         freezeWhileLocked = defaults.object(forKey: "freezeWhileLocked") as? Bool ?? !LidControl.hasLid
@@ -237,6 +242,7 @@ final class Model: ObservableObject {
             Brightness.set(saved)
             defaults.removeObject(forKey: "savedBrightness")
         }
+        if !LidControl.isLidClosed { unmuteSpeakers() }
 
         let center = NSWorkspace.shared.notificationCenter
         observers.append(center.addObserver(
@@ -323,6 +329,7 @@ final class Model: ObservableObject {
         onlyWhileCheckedRunning = false
         pauseOthers = true
         dimWhenClosed = true
+        muteWhenClosed = true
         keepUnlockedWhenClosed = true
         lockWhenLidOpens = true
         freezeWhileLocked = false
@@ -502,6 +509,7 @@ final class Model: ObservableObject {
         releaseDisplayAssertion()
         LidControl.setSleepDisabled(false)
         restoreBrightness()
+        unmuteSpeakers()
         Heartbeat.write(lidClosed: LidControl.isLidClosed, savedBrightness: nil, quit: true)
         defaults.set(false, forKey: "running")
         CrashGuard.cleanExit()
@@ -518,6 +526,23 @@ final class Model: ObservableObject {
         guard let saved = defaults.object(forKey: "savedBrightness") as? Float else { return }
         Brightness.set(saved)
         defaults.removeObject(forKey: "savedBrightness")
+    }
+
+    /// Mute the built-in speakers if they're playing out loud. Remembers which
+    /// device, so only a mute we made is undone (also after a crash).
+    private func muteSpeakers() {
+        guard defaults.string(forKey: "mutedSpeakers") == nil, let id = Speakers.builtInOutput,
+              Speakers.isMuted(id) == false, let uid = Speakers.uid(id), Speakers.setMuted(id, true) else { return }
+        defaults.set(uid, forKey: "mutedSpeakers")
+        EventLog.write("lid closed: muted the built-in speakers")
+    }
+
+    private func unmuteSpeakers() {
+        guard let uid = defaults.string(forKey: "mutedSpeakers") else { return }
+        defaults.removeObject(forKey: "mutedSpeakers")
+        if let id = Speakers.device(uid: uid), Speakers.isMuted(id) == true, Speakers.setMuted(id, false) {
+            EventLog.write("lid opened: unmuted the built-in speakers")
+        }
     }
 
     // MARK: Core logic
@@ -663,8 +688,10 @@ final class Model: ObservableObject {
             lastLidAway = presence.lidAway
             if presence.lidAway {
                 if dimWhenClosed { dimScreen() }
+                if muteWhenClosed { muteSpeakers() }
             } else {
                 restoreBrightness()
+                unmuteSpeakers()
                 if wasLidAway && !closed && screenHeldWhileAway && lockWhenLidOpens {
                     EventLog.write(LidControl.lockScreen() ? "lid opened: locked the screen, which was kept unlocked"
                                                            : "lid opened: could not lock the screen")

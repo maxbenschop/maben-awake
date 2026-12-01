@@ -3,6 +3,10 @@
 Every release of Maben Awake. The newest version is at the top. `release.sh` uses the section for the version it
 builds as the GitHub release notes, the app shows it under About, and awake.maben.gg/changelog is built from this file.
 
+## 1.8 · 1 December 2026
+
+- New option: mute the Mac's own speakers while the lid is closed, so nothing plays out loud from a closed laptop in a bag or a quiet room. They're unmuted when the lid opens. Headphones, AirPods and other outputs keep playing. On by default; turn it off in Settings, Lid & Power.
+
 ## 1.7.3 · 27 November 2026
 
 - The lid-open failsafe shows up as Maben Awake, with its icon, under Login Items & Extensions in System Settings. Before, it was listed under the developer's name with a blank icon. Maben Awake offers once to update the failsafe, which fixes this.
